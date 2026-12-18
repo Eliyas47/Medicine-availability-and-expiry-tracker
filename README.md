@@ -61,19 +61,17 @@ Key safety guarantees:
 
 ## Features
 
-- **Authentication** — JWT login/logout/refresh, registration, password change
-- **Role-based access** — system_admin, pharmacy_admin, inventory_staff
-- **Pharmacy management** — profiles, members, operating hours, GPS coordinates
-- **Medicine catalog** — shared across all pharmacies, searchable
-- **Batch inventory** — lot-level tracking with expiry dates and quantities
-- **Stock movements** — received, sold, dispensed, adjustment, correction (with approval)
-- **Expiry management** — configurable warning window, expired batch removal
-- **Low-stock alerts** — per-medicine minimum thresholds
-- **Availability search** — public search with staleness indicator
-- **Dashboard** — real aggregated data, charts, recent activity
-- **Reports** — stock summary, expiring, expired, movements, low-stock (+ CSV export)
-- **Audit log** — immutable change history with user and IP
-- **OpenAPI docs** — auto-generated Swagger UI at `/api/docs/`
+- **Authentication & RBAC** — JWT login/logout/refresh, registration, password change, `system_admin`, `pharmacy_admin`, `inventory_staff`
+- **System Admin Panel** — Network Command Center, Pharmacy Network CRUD, Master Medicine & Category Catalog, Global User & Pharmacy Assignment, Immutable Audit Trail explorer, System Config
+- **Pharmacy Management** — Profiles, staff membership management, operating hours, per-medicine stock thresholds
+- **Inventory Matrix & Batch Tracking** — Consolidated SKU matrix, lot-level tracking, expiry warning windows, 1-click expired stock disposal
+- **POS & Prescription Dispensing** — Walk-in & patient registry, automatic **FEFO** (First-Expired, First-Out) batch allocation, multi-method checkout, printable receipts, refunds
+- **Procurement & Suppliers** — Supplier directory, Purchase Order workflow (`draft` → `submitted` → `approved` → `received`), smart low-stock reorder suggestions, atomic Goods Received Note (GRN)
+- **Inter-Pharmacy Stock Transfers** — Request, approve/dispatch, and receive stock across branches with atomic lot handoff
+- **Finance & P&L Ledger** — Operating expense tracking, gross revenue, COGS, gross/net profit, inventory valuation, expired write-off loss
+- **Stock Movements & Reports** — Append-only auditable ledger, approval workflow for corrections, real CSV report exports
+- **Public Availability Search** — Unauthenticated search with staleness indicator (excludes expired batches)
+- **OpenAPI Docs & Django Admin** — Auto-generated Swagger UI at `/api/docs/` and Django Admin at `/admin/`
 
 ---
 
@@ -152,6 +150,9 @@ python manage.py migrate
 
 # Create a superuser (system admin)
 python manage.py createsuperuser
+
+# Or seed complete Ethiopian Pharmacy ERP demo data (System Admin, 3 Pharmacies, Suppliers, POs, POS, Finance)
+python manage.py seed_erp
 
 # Start the development server
 python manage.py runserver
