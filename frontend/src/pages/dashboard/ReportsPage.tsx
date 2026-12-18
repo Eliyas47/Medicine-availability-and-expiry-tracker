@@ -1,8 +1,9 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { useQuery } from '@tanstack/react-query'
 import { Download, RefreshCw, FileText } from 'lucide-react'
+import toast from 'react-hot-toast'
 import reportService from '@/api/reports'
-import { formatDate, cn } from '@/utils'
+import { cn, getApiErrorMessage } from '@/utils'
 
 type ReportType = 'stock-summary' | 'expiring' | 'expired' | 'movements' | 'low-stock'
 
@@ -41,17 +42,24 @@ export function ReportsPage() {
 
   const handleCsvExport = async () => {
     try {
-      const res = await fetchers[activeReport]()
-      // For CSV export — the API returns blob when ?format=csv
-      const blob = new Blob([JSON.stringify(res.data, null, 2)], { type: 'application/json' })
+      const csvFetchers: Record<ReportType, () => ReturnType<typeof reportService.stockSummary>> = {
+        'stock-summary': () => reportService.stockSummary({ ...params, format: 'csv' }),
+        'expiring': () => reportService.expiring({ ...params, format: 'csv' }),
+        'expired': () => reportService.expired({ ...params, format: 'csv' }),
+        'movements': () => reportService.movements({ ...params, format: 'csv' }),
+        'low-stock': () => reportService.lowStock({ ...params, format: 'csv' }),
+      }
+      const res = await csvFetchers[activeReport]()
+      const blob = res.data instanceof Blob ? res.data : new Blob([String(res.data)], { type: 'text/csv;charset=utf-8;' })
       const url = URL.createObjectURL(blob)
       const a = document.createElement('a')
       a.href = url
-      a.download = `${activeReport}_${new Date().toISOString().slice(0, 10)}.json`
+      a.download = `${activeReport}_${new Date().toISOString().slice(0, 10)}.csv`
       a.click()
       URL.revokeObjectURL(url)
-    } catch {
-      /* handled silently */
+      toast.success('CSV report downloaded')
+    } catch (err) {
+      toast.error(getApiErrorMessage(err))
     }
   }
 

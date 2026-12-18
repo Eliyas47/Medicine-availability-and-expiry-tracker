@@ -29,6 +29,12 @@ import { UsersPage } from '@/pages/dashboard/UsersPage'
 import { AuditLogPage } from '@/pages/dashboard/AuditLogPage'
 import { SettingsPage } from '@/pages/dashboard/SettingsPage'
 import { UserProfilePage } from '@/pages/dashboard/UserProfilePage'
+import { PharmaciesAdminPage } from '@/pages/dashboard/PharmaciesAdminPage'
+import { SuppliersPage } from '@/pages/dashboard/SuppliersPage'
+import { PurchaseOrdersPage } from '@/pages/dashboard/PurchaseOrdersPage'
+import { PosPage } from '@/pages/dashboard/PosPage'
+import { TransfersPage } from '@/pages/dashboard/TransfersPage'
+import { FinancePage } from '@/pages/dashboard/FinancePage'
 
 const queryClient = new QueryClient({
   defaultOptions: {
@@ -72,15 +78,29 @@ export default function App() {
             >
               <Route index element={<Navigate to="overview" replace />} />
               <Route path="overview" element={<DashboardOverviewPage />} />
+              <Route path="pos" element={<PosPage />} />
               <Route path="inventory" element={<InventoryPage />} />
               <Route path="batches" element={<BatchListPage />} />
               <Route path="batches/new" element={<BatchFormPage />} />
               <Route path="batches/:id/edit" element={<BatchFormPage />} />
               <Route path="movements" element={<MovementsPage />} />
+              <Route path="procurement/suppliers" element={<SuppliersPage />} />
+              <Route path="procurement/orders" element={<PurchaseOrdersPage />} />
+              <Route path="transfers" element={<TransfersPage />} />
               <Route path="expiry" element={<ExpiryPage />} />
               <Route path="alerts" element={<AlertsPage />} />
+              <Route path="finance" element={<FinancePage />} />
               <Route path="reports" element={<ReportsPage />} />
               <Route path="pharmacy" element={<PharmacyProfilePage />} />
+              <Route path="profile" element={<UserProfilePage />} />
+              <Route
+                path="admin/pharmacies"
+                element={
+                  <ProtectedRoute roles={['system_admin']}>
+                    <PharmaciesAdminPage />
+                  </ProtectedRoute>
+                }
+              />
               <Route
                 path="medicines"
                 element={
@@ -115,15 +135,8 @@ export default function App() {
               />
             </Route>
 
-            {/* Profile */}
-            <Route
-              path="profile"
-              element={
-                <ProtectedRoute>
-                  <UserProfilePage />
-                </ProtectedRoute>
-              }
-            />
+            {/* Profile shortcut */}
+            <Route path="profile" element={<Navigate to="/dashboard/profile" replace />} />
 
             {/* Catch-all */}
             <Route path="*" element={<Navigate to="/" replace />} />

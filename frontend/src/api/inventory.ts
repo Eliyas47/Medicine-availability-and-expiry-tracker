@@ -7,6 +7,8 @@ import type {
   MovementFilters,
   PharmacyDashboardStats,
   SystemDashboardStats,
+  AlertsFeedResponse,
+  InventorySummaryItem,
   AvailabilityResult,
   AvailabilitySearchParams,
   SystemConfig,
@@ -21,7 +23,8 @@ const inventoryService = {
     apiClient.get<Batch>(`/batches/${id}/`),
 
   createBatch: (data: {
-    medicine: string
+    pharmacy?: string
+    medicine_id: string
     batch_number: string
     quantity: number
     received_date: string
@@ -46,6 +49,9 @@ const inventoryService = {
   getLowStockBatches: (params?: BatchFilters) =>
     apiClient.get<PaginatedResponse<Batch>>('/batches/low-stock/', { params }),
 
+  getInventorySummary: (params?: { search?: string; category?: string; pharmacy?: string }) =>
+    apiClient.get<{ count: number; results: InventorySummaryItem[] }>('/batches/inventory-summary/', { params }),
+
   // ---- Movements ----
   listMovements: (params?: MovementFilters) =>
     apiClient.get<PaginatedResponse<StockMovement>>('/movements/', { params }),
@@ -68,6 +74,9 @@ const inventoryService = {
 
   getSystemDashboard: () =>
     apiClient.get<SystemDashboardStats>('/dashboard/system/'),
+
+  getAlertsFeed: () =>
+    apiClient.get<AlertsFeedResponse>('/dashboard/alerts/'),
 
   // ---- Availability Search (public) ----
   searchAvailability: (params: AvailabilitySearchParams) =>

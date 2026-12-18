@@ -1,4 +1,4 @@
-﻿import { useState } from 'react'
+import { useState } from 'react'
 import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
 import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
@@ -167,7 +167,7 @@ export function MovementsPage() {
           <select className="input pl-9 appearance-none" value={movementType}
             onChange={(e) => { setMovementTypeFilter(e.target.value); setPage(1) }}>
             <option value="">All types</option>
-            {['received', 'sold', 'dispensed', 'adjustment', 'expired_removal', 'correction'].map((t) => (
+            {['received', 'sold', 'dispensed', 'adjustment', 'expired_removal', 'correction', 'returned', 'transfer_in', 'transfer_out'].map((t) => (
               <option key={t} value={t}>{t.replace('_', ' ')}</option>
             ))}
           </select>
@@ -201,11 +201,11 @@ export function MovementsPage() {
               {response.results.map((m) => (
                 <tr key={m.id}>
                   <td className="text-xs text-slate-400 whitespace-nowrap">{formatDateTime(m.created_at)}</td>
-                  <td className="font-medium text-slate-800">{m.medicine.generic_name}</td>
-                  <td className="text-xs font-mono text-slate-500">{m.batch?.batch_number ?? '—'}</td>
+                  <td className="font-medium text-slate-800">{m.medicine_name}</td>
+                  <td className="text-xs font-mono text-slate-500">{m.batch_number ?? '—'}</td>
                   <td>
                     <span className={`text-xs font-medium px-2 py-0.5 rounded-full capitalize ${
-                      m.movement_type === 'received' ? 'bg-green-100 text-green-700' :
+                      m.movement_type === 'received' || m.movement_type === 'returned' || m.movement_type === 'transfer_in' ? 'bg-green-100 text-green-700' :
                       ['sold', 'dispensed'].includes(m.movement_type) ? 'bg-blue-100 text-blue-700' :
                       m.movement_type === 'expired_removal' ? 'bg-red-100 text-red-700' :
                       m.movement_type === 'correction' ? 'bg-purple-100 text-purple-700' :
@@ -218,7 +218,7 @@ export function MovementsPage() {
                     {m.quantity > 0 ? '+' : ''}{m.quantity}
                   </td>
                   <td className="text-slate-500 text-sm">{m.reference_number || '—'}</td>
-                  <td className="text-slate-500 text-sm">{m.performed_by?.full_name ?? '—'}</td>
+                  <td className="text-slate-500 text-sm">{m.performed_by_name ?? '—'}</td>
                   <td>
                     {m.is_approved ? (
                       <span className="text-xs text-green-600 flex items-center gap-1">

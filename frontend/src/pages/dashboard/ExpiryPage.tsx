@@ -1,14 +1,34 @@
-﻿import { useState } from 'react'
-import { useQuery } from '@tanstack/react-query'
-import { AlertTriangle, XCircle, RefreshCw } from 'lucide-react'
+import { useState } from 'react'
+import { useQuery, useMutation, useQueryClient } from '@tanstack/react-query'
+import { AlertTriangle, XCircle, Trash2 } from 'lucide-react'
+import toast from 'react-hot-toast'
 import inventoryService from '@/api/inventory'
-import { formatDate, getExpiryColor, getBatchStatusColor, getBatchStatusLabel, cn } from '@/utils'
+import { formatDate, getExpiryColor, getBatchStatusColor, getBatchStatusLabel, getApiErrorMessage, cn } from '@/utils'
 
 type Tab = 'expiring' | 'expired'
 
 export function ExpiryPage() {
+  const queryClient = useQueryClient()
   const [tab, setTab] = useState<Tab>('expiring')
   const [page, setPage] = useState(1)
+
+  const disposeMutation = useMutation({
+    mutationFn: ({ batchId, quantity }: { batchId: string; quantity: number }) =>
+      inventoryService.createMovement({
+        batch: batchId,
+        movement_type: 'expired_removal',
+        quantity,
+        notes: 'Disposed via Expiry Management',
+      }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ['batches-expired'] })
+      queryClient.invalidateQueries({ queryKey: ['batches'] })
+      queryClient.invalidateQueries({ queryKey: ['dashboard'] })
+      queryClient.invalidateQueries({ queryKey: ['alerts-feed'] })
+      toast.success('Expired stock removed from inventory')
+    },
+    onError: (err) => toast.error(getApiErrorMessage(err)),
+  })
 
   const { data: expiringRes, isLoading: loadingExpiring } = useQuery({
     queryKey: ['batches-expiring', page],
@@ -74,6 +94,7 @@ export function ExpiryPage() {
                 <th>Days</th>
                 <th>Status</th>
                 <th>Supplier</th>
+                {tab === 'expired' && <th>Action</th>}
               </tr>
             </thead>
             <tbody>
@@ -99,6 +120,21 @@ export function ExpiryPage() {
                     </span>
                   </td>
                   <td className="text-sm text-slate-500">{batch.supplier || '—'}</td>
+                  {tab === 'expired' && (
+                    <td>
+                      <button
+                        onClick={() => {
+                          if (confirm(`Remove ${batch.quantity} expired units of ${batch.medicine.generic_name} (${batch.batch_number})?`)) {
+                            disposeMutation.mutate({ batchId: batch.id, quantity: batch.quantity })
+                          }
+                        }}
+                        disabled={disposeMutation.isPending}
+                        className="btn-destructive px-2.5 py-1 text-xs gap-1"
+                      >
+                        <Trash2 className="h-3.5 w-3.5" /> Dispose
+                      </button>
+                    </td>
+                  )}
                 </tr>
               ))}
             </tbody>

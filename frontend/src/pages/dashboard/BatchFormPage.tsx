@@ -1,4 +1,4 @@
-﻿import { useForm } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { useNavigate } from 'react-router-dom'
@@ -7,9 +7,12 @@ import { Loader2, ArrowLeft } from 'lucide-react'
 import toast from 'react-hot-toast'
 import inventoryService from '@/api/inventory'
 import medicineService from '@/api/medicines'
+import pharmacyService from '@/api/pharmacies'
+import { useAuth } from '@/features/auth/AuthContext'
 import { getApiErrorMessage, getApiFieldErrors } from '@/utils'
 
 const schema = z.object({
+  pharmacy: z.string().optional(),
   medicine_id: z.string().uuid('Select a medicine'),
   batch_number: z.string().min(1, 'Batch number is required'),
   quantity: z.coerce.number().int().positive('Quantity must be a positive integer'),
@@ -26,6 +29,8 @@ const schema = z.object({
 type FormValues = z.infer<typeof schema>
 
 export function BatchFormPage() {
+  const { user } = useAuth()
+  const isSystemAdmin = user?.role === 'system_admin'
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const today = new Date().toISOString().split('T')[0]
@@ -36,6 +41,13 @@ export function BatchFormPage() {
     select: (r) => r.data.results,
   })
 
+  const { data: pharmaciesRes } = useQuery({
+    queryKey: ['pharmacies-dropdown'],
+    queryFn: () => pharmacyService.list({ page_size: 100 }),
+    select: (r) => r.data.results,
+    enabled: isSystemAdmin,
+  })
+
   const { register, handleSubmit, setError, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
     defaultValues: { received_date: today },
@@ -43,7 +55,8 @@ export function BatchFormPage() {
 
   const mutation = useMutation({
     mutationFn: (data: FormValues) => inventoryService.createBatch({
-      medicine: data.medicine_id,
+      pharmacy: isSystemAdmin ? data.pharmacy : undefined,
+      medicine_id: data.medicine_id,
       batch_number: data.batch_number,
       quantity: data.quantity,
       received_date: data.received_date,
@@ -84,6 +97,21 @@ export function BatchFormPage() {
 
       <div className="card p-6">
         <form onSubmit={handleSubmit((d) => mutation.mutate(d))} className="space-y-5">
+          {isSystemAdmin && (
+            <div>
+              <label className="block text-sm font-medium text-slate-700 mb-1">
+                Pharmacy <span className="text-red-500">*</span>
+              </label>
+              <select className="input" {...register('pharmacy')}>
+                <option value="">Select a pharmacy…</option>
+                {pharmaciesRes?.map((p) => (
+                  <option key={p.id} value={p.id}>{p.name} ({p.city})</option>
+                ))}
+              </select>
+              {errors.pharmacy && <p className="mt-1 text-xs text-red-600">{errors.pharmacy.message}</p>}
+            </div>
+          )}
+
           <div>
             <label className="block text-sm font-medium text-slate-700 mb-1">
               Medicine <span className="text-red-500">*</span>

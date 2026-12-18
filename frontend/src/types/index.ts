@@ -15,6 +15,9 @@ export type MovementType =
   | 'adjustment'
   | 'expired_removal'
   | 'correction'
+  | 'returned'
+  | 'transfer_in'
+  | 'transfer_out'
 
 export type DosageForm =
   | 'tablet'
@@ -38,7 +41,9 @@ export interface User {
   full_name: string
   phone: string
   role: UserRole
+  pharmacy?: Pick<Pharmacy, 'id' | 'name'> | null
   is_active: boolean
+  is_staff?: boolean
   date_joined: string
   last_login: string | null
 }
@@ -129,17 +134,23 @@ export interface Batch {
 
 export interface StockMovement {
   id: string
-  pharmacy: Pick<Pharmacy, 'id' | 'name'>
-  medicine: Pick<Medicine, 'id' | 'generic_name'>
-  batch: Pick<Batch, 'id' | 'batch_number'> | null
+  pharmacy: string
+  pharmacy_name: string
+  medicine: string
+  medicine_name: string
+  batch: string | null
+  batch_number: string | null
   movement_type: MovementType
+  movement_type_display?: string
   quantity: number
   unit_price: string | null
   reference_number: string
   notes: string
-  performed_by: Pick<User, 'id' | 'full_name'> | null
+  performed_by: string | null
+  performed_by_name: string | null
   is_approved: boolean
-  approved_by: Pick<User, 'id' | 'full_name'> | null
+  approved_by: string | null
+  approved_by_name: string | null
   approved_at: string | null
   created_at: string
 }
@@ -173,12 +184,292 @@ export interface PharmacyDashboardStats {
 
 export interface SystemDashboardStats {
   total_pharmacies: number
+  inactive_pharmacies: number
   total_medicines: number
+  total_categories: number
   total_users: number
+  inactive_users: number
   total_batches: number
   system_low_stock: number
   system_expired: number
   system_expiring_soon: number
+  total_network_stock_value: string
+  total_network_revenue_30d: string
+  pending_corrections: number
+  pending_purchase_orders: number
+  pending_transfers: number
+  pharmacy_breakdown: Array<{
+    id: string
+    name: string
+    city: string
+    is_active: boolean
+    active_batches: number
+    expiring_soon: number
+    expired: number
+    low_stock: number
+    stock_value: string
+    revenue_30d: string
+  }>
+  revenue_trend: Array<{ date: string; revenue: number }>
+  recent_audit_logs: AuditLog[]
+}
+
+export interface AlertsFeedResponse {
+  total_alerts: number
+  counts: {
+    expired: number
+    expiring: number
+    low_stock: number
+    pending_corrections: number
+    pending_pos: number
+    pending_transfers: number
+  }
+  alerts: Array<{
+    id: string
+    severity: 'critical' | 'warning' | 'info'
+    title: string
+    description: string
+    to: string
+  }>
+}
+
+export interface InventorySummaryItem {
+  pharmacy_id: string
+  pharmacy_name: string
+  medicine_id: string
+  generic_name: string
+  brand_name: string
+  strength: string
+  dosage_form: DosageForm
+  category_name: string
+  requires_prescription: boolean
+  usable_quantity: number
+  expired_quantity: number
+  batch_count: number
+  earliest_expiry: string | null
+  minimum_threshold: number
+  is_low_stock: boolean
+  stock_value: string
+}
+
+export interface PharmacyMedicine {
+  id: string
+  pharmacy: string
+  medicine: string
+  medicine_name: string
+  medicine_strength: string
+  minimum_stock_threshold: number
+  is_tracked: boolean
+  created_at: string
+}
+
+// ---- ERP: Procurement ----
+
+export type POStatus = 'draft' | 'submitted' | 'approved' | 'partially_received' | 'received' | 'cancelled'
+
+export interface Supplier {
+  id: string
+  pharmacy: string | null
+  pharmacy_name: string
+  name: string
+  code: string
+  contact_person: string
+  phone: string
+  email: string
+  address: string
+  city: string
+  tax_id: string
+  payment_terms: string
+  lead_time_days: number
+  rating: string
+  notes: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface PurchaseOrderItem {
+  id: string
+  medicine: string
+  medicine_name: string
+  medicine_strength: string
+  medicine_dosage_form: string
+  quantity_ordered: number
+  quantity_received: number
+  unit_cost: string
+  line_total: string
+  notes: string
+}
+
+export interface PurchaseOrder {
+  id: string
+  po_number: string
+  pharmacy: string
+  pharmacy_name: string
+  supplier: string
+  supplier_name: string
+  supplier_code: string
+  status: POStatus
+  order_date: string
+  expected_delivery_date: string | null
+  received_date: string | null
+  tax_amount: string
+  discount_amount: string
+  subtotal: string
+  total_amount: string
+  notes: string
+  items: PurchaseOrderItem[]
+  created_by: string | null
+  created_by_name: string | null
+  approved_by: string | null
+  approved_by_name: string | null
+  approved_at: string | null
+  created_at: string
+  updated_at: string
+}
+
+// ---- ERP: Sales & POS ----
+
+export type SaleType = 'retail_sale' | 'prescription_dispense' | 'wholesale'
+export type PaymentMethod = 'cash' | 'telebirr' | 'cbe_birr' | 'card' | 'bank_transfer' | 'credit'
+export type PaymentStatus = 'paid' | 'pending' | 'refunded'
+
+export interface Customer {
+  id: string
+  pharmacy: string
+  pharmacy_name: string
+  full_name: string
+  phone: string
+  email: string
+  address: string
+  date_of_birth: string | null
+  allergies: string
+  notes: string
+  is_active: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface SaleInvoiceItem {
+  id: string
+  medicine: string
+  medicine_name: string
+  medicine_strength: string
+  batch: string
+  batch_number: string
+  quantity: number
+  unit_price: string
+  line_total: string
+}
+
+export interface SaleInvoice {
+  id: string
+  invoice_number: string
+  pharmacy: string
+  pharmacy_name: string
+  customer: string | null
+  customer_name: string
+  sale_type: SaleType
+  prescription_number: string
+  payment_method: PaymentMethod
+  payment_status: PaymentStatus
+  subtotal: string
+  discount_amount: string
+  tax_amount: string
+  total_amount: string
+  notes: string
+  items: SaleInvoiceItem[]
+  created_by: string | null
+  created_by_name: string | null
+  created_at: string
+  updated_at: string
+}
+
+// ---- ERP: Transfers ----
+
+export type TransferStatus = 'requested' | 'in_transit' | 'completed' | 'rejected' | 'cancelled'
+
+export interface StockTransferItem {
+  id: string
+  medicine: string
+  medicine_name: string
+  medicine_strength: string
+  source_batch: string
+  source_batch_number: string
+  destination_batch: string | null
+  destination_batch_number: string | null
+  expiry_date: string
+  quantity: number
+}
+
+export interface StockTransfer {
+  id: string
+  transfer_number: string
+  from_pharmacy: string
+  from_pharmacy_name: string
+  to_pharmacy: string
+  to_pharmacy_name: string
+  status: TransferStatus
+  notes: string
+  items: StockTransferItem[]
+  requested_by: string | null
+  requested_by_name: string | null
+  approved_by: string | null
+  approved_by_name: string | null
+  completed_by: string | null
+  completed_by_name: string | null
+  requested_at: string
+  dispatched_at: string | null
+  completed_at: string | null
+}
+
+// ---- ERP: Finance ----
+
+export type ExpenseCategory =
+  | 'rent'
+  | 'utilities'
+  | 'salaries'
+  | 'supplies'
+  | 'procurement'
+  | 'maintenance'
+  | 'expired_writeoff'
+  | 'marketing'
+  | 'other'
+
+export interface Expense {
+  id: string
+  pharmacy: string
+  pharmacy_name: string
+  category: ExpenseCategory
+  category_display: string
+  title: string
+  amount: string
+  expense_date: string
+  reference_number: string
+  vendor_name: string
+  notes: string
+  recorded_by: string | null
+  recorded_by_name: string | null
+  is_approved: boolean
+  created_at: string
+  updated_at: string
+}
+
+export interface FinanceSummary {
+  period_days: number
+  gross_revenue: string
+  cogs: string
+  gross_profit: string
+  operating_expenses: string
+  net_profit: string
+  total_discounts: string
+  total_tax: string
+  invoice_count: number
+  procurement_spend: string
+  usable_inventory_value: string
+  expired_stock_loss_value: string
+  expense_by_category: Array<{ category: string; total: string; count: number }>
+  cashflow_trend: Array<{ date: string; revenue: number; expenses: number }>
 }
 
 // ---- Availability Search ----

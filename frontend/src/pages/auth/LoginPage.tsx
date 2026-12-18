@@ -1,4 +1,4 @@
-﻿import { useForm } from 'react-hook-form'
+import { useForm } from 'react-hook-form'
 import { zodResolver } from '@hookform/resolvers/zod'
 import { z } from 'zod'
 import { Link, useNavigate, useLocation } from 'react-router-dom'
@@ -22,7 +22,7 @@ export function LoginPage() {
   const from = (location.state as { from?: { pathname: string } })?.from?.pathname ?? '/dashboard/overview'
   const [isLoading, setIsLoading] = useState(false)
 
-  const { register, handleSubmit, formState: { errors } } = useForm<FormValues>({
+  const { register, handleSubmit, setValue, formState: { errors } } = useForm<FormValues>({
     resolver: zodResolver(schema),
   })
 
@@ -100,6 +100,29 @@ export function LoginPage() {
               )}
             </button>
           </form>
+
+          <div className="mt-5 pt-4 border-t border-slate-100">
+            <p className="text-xs font-medium text-slate-500 mb-2">Seeded ERP Demo Accounts (click to fill):</p>
+            <div className="grid grid-cols-3 gap-1.5">
+              {[
+                { label: 'System Admin', email: 'admin@medtracker.et', pass: 'Admin123!' },
+                { label: 'Pharm Admin', email: 'bole.admin@medtracker.et', pass: 'Pharm123!' },
+                { label: 'Staff', email: 'bole.staff@medtracker.et', pass: 'Staff123!' },
+              ].map((demo) => (
+                <button
+                  key={demo.email}
+                  type="button"
+                  onClick={() => {
+                    setValue('email', demo.email)
+                    setValue('password', demo.pass)
+                  }}
+                  className="text-[11px] py-1.5 px-2 rounded border border-slate-200 hover:border-brand-500 hover:bg-brand-50 text-slate-700 font-medium transition-colors"
+                >
+                  {demo.label}
+                </button>
+              ))}
+            </div>
+          </div>
         </div>
 
         <p className="mt-4 text-center text-sm text-slate-600">

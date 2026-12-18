@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback } from 'react'
+import { useQueryClient } from '@tanstack/react-query'
 import type { User } from '@/types'
 import {
   getAccessToken,
@@ -20,6 +21,7 @@ interface AuthContextValue {
 const AuthContext = createContext<AuthContextValue | null>(null)
 
 export function AuthProvider({ children }: { children: React.ReactNode }) {
+  const queryClient = useQueryClient()
   const [user, setUser] = useState<User | null>(null)
   const [isLoading, setIsLoading] = useState(true)
 
@@ -33,18 +35,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       }
     }
     clearTokens()
+    queryClient.clear()
     setUser(null)
-  }, [])
+  }, [queryClient])
 
   // Listen for forced logout from Axios interceptor (401 + failed refresh)
   useEffect(() => {
     const handler = () => {
       clearTokens()
+      queryClient.clear()
       setUser(null)
     }
     window.addEventListener('auth:logout', handler)
     return () => window.removeEventListener('auth:logout', handler)
-  }, [])
+  }, [queryClient])
 
   // On mount, restore session from stored tokens
   useEffect(() => {
@@ -67,10 +71,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   }, [])
 
   const login = useCallback(async (email: string, password: string) => {
+    queryClient.clear()
     const { data } = await authService.login({ email, password })
     setTokens(data.access, data.refresh)
     setUser(data.user)
-  }, [])
+  }, [queryClient])
 
   const refreshUser = useCallback(async () => {
     const { data } = await authService.getProfile()
