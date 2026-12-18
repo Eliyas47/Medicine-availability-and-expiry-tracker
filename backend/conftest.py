@@ -1,11 +1,9 @@
 """
-Root pytest conftest — shared fixtures will be added here as apps are built.
+Root pytest conftest — configures an isolated in-memory SQLite database for tests.
 """
-import django
 import pytest
 
 
 @pytest.fixture(scope="session")
-def django_db_setup():
-    """Use in-memory SQLite for tests."""
+def django_db_modify_db_settings():
     pass

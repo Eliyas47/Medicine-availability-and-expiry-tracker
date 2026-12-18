@@ -127,42 +127,84 @@ class ChangePasswordSerializer(serializers.Serializer):
 # ---------------------------------------------------------------------------
 
 class UserSerializer(serializers.ModelSerializer):
+    pharmacy = serializers.SerializerMethodField()
+
     class Meta:
         model = User
         fields = [
             "id", "email", "full_name", "phone", "role",
-            "is_active", "date_joined", "last_login",
+            "pharmacy", "is_active", "date_joined", "last_login",
         ]
-        read_only_fields = ["id", "email", "date_joined", "last_login"]
+        read_only_fields = ["id", "email", "pharmacy", "date_joined", "last_login"]
+
+    def get_pharmacy(self, obj):
+        ph = obj.get_pharmacy()
+        return {"id": str(ph.pk), "name": ph.name} if ph else None
 
 
 class UserProfileSerializer(serializers.ModelSerializer):
     """For updating own profile (cannot change email or role)."""
+    pharmacy = serializers.SerializerMethodField()
+
     class Meta:
         model = User
-        fields = ["id", "email", "full_name", "phone", "role", "is_active", "date_joined"]
-        read_only_fields = ["id", "email", "role", "is_active", "date_joined"]
+        fields = ["id", "email", "full_name", "phone", "role", "pharmacy", "is_active", "date_joined"]
+        read_only_fields = ["id", "email", "role", "pharmacy", "is_active", "date_joined"]
+
+    def get_pharmacy(self, obj):
+        ph = obj.get_pharmacy()
+        return {"id": str(ph.pk), "name": ph.name} if ph else None
 
 
 class UserAdminSerializer(serializers.ModelSerializer):
-    """For system admin user management — can set role and is_active."""
+    """For system admin user management — can set role, is_active, and pharmacy assignment."""
+    pharmacy = serializers.SerializerMethodField()
+    pharmacy_id = serializers.UUIDField(write_only=True, required=False, allow_null=True)
+
     class Meta:
         model = User
         fields = [
             "id", "email", "full_name", "phone", "role",
-            "is_active", "is_staff", "date_joined", "last_login",
+            "is_active", "is_staff", "pharmacy", "pharmacy_id",
+            "date_joined", "last_login",
         ]
-        read_only_fields = ["id", "email", "date_joined", "last_login"]
+        read_only_fields = ["id", "email", "pharmacy", "date_joined", "last_login"]
+
+    def get_pharmacy(self, obj):
+        ph = obj.get_pharmacy()
+        if not ph:
+            return None
+        return {"id": str(ph.pk), "name": ph.name}
+
+    def update(self, instance, validated_data):
+        pharmacy_id = validated_data.pop("pharmacy_id", "__unset__")
+        user = super().update(instance, validated_data)
+        if pharmacy_id != "__unset__":
+            from apps.pharmacies.models import Pharmacy
+            PharmacyMembership.objects.filter(user=user, is_active=True).update(is_active=False)
+            if pharmacy_id and user.role != UserRole.SYSTEM_ADMIN:
+                pharmacy = Pharmacy.objects.get(pk=pharmacy_id)
+                mem_role = (
+                    UserRole.PHARMACY_ADMIN if user.role == UserRole.PHARMACY_ADMIN else UserRole.INVENTORY_STAFF
+                )
+                membership, _ = PharmacyMembership.objects.get_or_create(
+                    user=user, pharmacy=pharmacy, defaults={"role": mem_role, "is_active": True}
+                )
+                membership.role = mem_role
+                membership.is_active = True
+                membership.save(update_fields=["role", "is_active"])
+        return user
 
 
 class CreateUserSerializer(serializers.ModelSerializer):
-    """System admin creates a user (can set any role)."""
+    """System admin creates a user (can set any role and optional pharmacy)."""
     password = serializers.CharField(write_only=True, min_length=8)
     password_confirm = serializers.CharField(write_only=True)
+    pharmacy_id = serializers.UUIDField(write_only=True, required=False, allow_null=True)
 
     class Meta:
         model = User
-        fields = ["email", "full_name", "phone", "role", "password", "password_confirm"]
+        fields = ["email", "full_name", "phone", "role", "password", "password_confirm", "pharmacy_id"]
 
     def validate_email(self, value):
         if User.objects.filter(email=value.lower()).exists():
@@ -176,7 +218,16 @@ class CreateUserSerializer(serializers.ModelSerializer):
 
     def create(self, validated_data):
         validated_data.pop("password_confirm")
-        return User.objects.create_user(**validated_data)
+        pharmacy_id = validated_data.pop("pharmacy_id", None)
+        user = User.objects.create_user(**validated_data)
+        if pharmacy_id and user.role != UserRole.SYSTEM_ADMIN:
+            from apps.pharmacies.models import Pharmacy
+            pharmacy = Pharmacy.objects.get(pk=pharmacy_id)
+            mem_role = (
+                UserRole.PHARMACY_ADMIN if user.role == UserRole.PHARMACY_ADMIN else UserRole.INVENTORY_STAFF
+            )
+            PharmacyMembership.objects.create(user=user, pharmacy=pharmacy, role=mem_role, is_active=True)
+        return user
 
 
 # ---------------------------------------------------------------------------

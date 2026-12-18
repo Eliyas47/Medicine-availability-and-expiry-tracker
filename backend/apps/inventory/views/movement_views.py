@@ -84,6 +84,7 @@ class StockMovementViewSet(
         OUTBOUND_TYPES = {
             MovementType.SOLD, MovementType.DISPENSED,
             MovementType.ADJUSTMENT, MovementType.EXPIRED_REMOVAL,
+            MovementType.TRANSFER_OUT,
         }
         signed_quantity = -abs(raw_quantity) if movement_type in OUTBOUND_TYPES else abs(raw_quantity)
 

@@ -198,3 +198,77 @@ class BatchViewSet(viewsets.ModelViewSet):
                 })
 
         return Response({"count": len(low_batches), "results": low_batches})
+
+    @extend_schema(tags=["batches"])
+    @action(detail=False, methods=["get"], url_path="inventory-summary")
+    def inventory_summary(self, request):
+        """Consolidated medicine-level inventory matrix for the user's pharmacy (or filtered pharmacy)."""
+        from django.db.models import Sum, Count, Min, Q, F
+        from apps.pharmacies.models import PharmacyMedicine
+
+        today = timezone.localdate()
+        qs = self.get_queryset()
+
+        search = request.query_params.get("search", "").strip()
+        category = request.query_params.get("category", "").strip()
+        if search:
+            qs = qs.filter(
+                Q(medicine__generic_name__icontains=search) |
+                Q(medicine__brand_name__icontains=search)
+            )
+        if category:
+            qs = qs.filter(medicine__category_id=category)
+
+        aggregated = (
+            qs.values(
+                "pharmacy_id",
+                "pharmacy__name",
+                "medicine_id",
+                "medicine__generic_name",
+                "medicine__brand_name",
+                "medicine__strength",
+                "medicine__dosage_form",
+                "medicine__category__name",
+                "medicine__requires_prescription",
+            )
+            .annotate(
+                usable_quantity=Sum("quantity", filter=Q(expiry_date__gte=today, quantity__gt=0)),
+                expired_quantity=Sum("quantity", filter=Q(expiry_date__lt=today, quantity__gt=0)),
+                batch_count=Count("id", filter=Q(quantity__gt=0)),
+                earliest_expiry=Min("expiry_date", filter=Q(expiry_date__gte=today, quantity__gt=0)),
+                stock_value=Sum(F("quantity") * F("unit_cost"), filter=Q(expiry_date__gte=today, quantity__gt=0, unit_cost__isnull=False)),
+            )
+            .order_by("medicine__generic_name")
+        )
+
+        # Lookup thresholds
+        pm_map = {
+            (str(pm.pharmacy_id), str(pm.medicine_id)): pm.minimum_stock_threshold
+            for pm in PharmacyMedicine.objects.filter(is_tracked=True)
+        }
+
+        results = []
+        for row in aggregated:
+            key = (str(row["pharmacy_id"]), str(row["medicine_id"]))
+            threshold = pm_map.get(key, 0)
+            usable = row["usable_quantity"] or 0
+            results.append({
+                "pharmacy_id": str(row["pharmacy_id"]),
+                "pharmacy_name": row["pharmacy__name"],
+                "medicine_id": str(row["medicine_id"]),
+                "generic_name": row["medicine__generic_name"],
+                "brand_name": row["medicine__brand_name"],
+                "strength": row["medicine__strength"],
+                "dosage_form": row["medicine__dosage_form"],
+                "category_name": row["medicine__category__name"] or "Uncategorized",
+                "requires_prescription": row["medicine__requires_prescription"],
+                "usable_quantity": usable,
+                "expired_quantity": row["expired_quantity"] or 0,
+                "batch_count": row["batch_count"],
+                "earliest_expiry": str(row["earliest_expiry"]) if row["earliest_expiry"] else None,
+                "minimum_threshold": threshold,
+                "is_low_stock": threshold > 0 and usable <= threshold,
+                "stock_value": str(row["stock_value"] or 0),
+            })
+
+        return Response({"count": len(results), "results": results})

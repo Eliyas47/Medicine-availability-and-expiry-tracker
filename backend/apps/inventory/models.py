@@ -1,4 +1,4 @@
-﻿"""
+"""
 Inventory models: Batch, StockMovement, SystemConfig.
 """
 import uuid
@@ -22,6 +22,9 @@ class MovementType(models.TextChoices):
     ADJUSTMENT = "adjustment", "Adjustment"
     EXPIRED_REMOVAL = "expired_removal", "Expired Removal"
     CORRECTION = "correction", "Correction"
+    RETURNED = "returned", "Customer Return"
+    TRANSFER_IN = "transfer_in", "Transfer In"
+    TRANSFER_OUT = "transfer_out", "Transfer Out"
 
 
 class Batch(models.Model):

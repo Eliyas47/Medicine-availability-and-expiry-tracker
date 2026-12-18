@@ -46,6 +46,10 @@ LOCAL_APPS = [
     "apps.pharmacies",
     "apps.medicines",
     "apps.inventory",
+    "apps.procurement",
+    "apps.sales",
+    "apps.transfers",
+    "apps.finance",
     "apps.reports",
     "apps.audit",
 ]
@@ -196,5 +200,9 @@ SPECTACULAR_SETTINGS = {
         {"name": "reports", "description": "Reports and CSV export"},
         {"name": "audit", "description": "Audit logs"},
         {"name": "config", "description": "System configuration"},
+        {"name": "procurement", "description": "Suppliers and purchase orders"},
+        {"name": "sales", "description": "Customers, POS sales, and dispensing"},
+        {"name": "transfers", "description": "Inter-pharmacy stock transfers"},
+        {"name": "finance", "description": "Expenses and financial P&L"},
     ],
 }

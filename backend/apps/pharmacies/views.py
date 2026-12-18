@@ -53,12 +53,16 @@ class PharmacyViewSet(viewsets.ModelViewSet):
             return [AllowAny()]
         if self.action == "create":
             return [IsSystemAdmin()]
+        if self.action == "register_mine":
+            return [IsAuthenticated()]
         if self.action in ["update", "partial_update"]:
             return [IsAuthenticated(), IsPharmacyAdminOfOwnPharmacy()]
         if self.action == "destroy":
             return [IsSystemAdmin()]
-        if self.action in ["members", "add_member", "remove_member"]:
+        if self.action == "members":
             return [IsAuthenticated(), IsOwnPharmacyOrSystemAdmin()]
+        if self.action in ["add_member", "remove_member"]:
+            return [IsAuthenticated(), IsPharmacyAdminOfOwnPharmacy()]
         return [IsAuthenticated()]
 
     def get_serializer_class(self):
@@ -76,6 +80,34 @@ class PharmacyViewSet(viewsets.ModelViewSet):
         """Soft delete — set is_active=False."""
         instance.is_active = False
         instance.save(update_fields=["is_active"])
+
+    @extend_schema(tags=["pharmacies"])
+    @action(detail=False, methods=["post"], url_path="register-mine")
+    def register_mine(self, request):
+        """Allow an unassigned authenticated user to register their own pharmacy and become its pharmacy_admin."""
+        user = request.user
+        if user.role == "system_admin":
+            return Response(
+                {"error": {"code": "validation_error", "message": "System administrators should create pharmacies from the Admin Panel."}},
+                status=status.HTTP_400_BAD_REQUEST,
+            )
+        if user.get_pharmacy() is not None:
+            return Response(
+                {"error": {"code": "conflict", "message": "You are already assigned to a pharmacy."}},
+                status=status.HTTP_409_CONFLICT,
+            )
+        serializer = PharmacySerializer(data=request.data)
+        serializer.is_valid(raise_exception=True)
+        pharmacy = serializer.save()
+        PharmacyMembership.objects.create(
+            user=user,
+            pharmacy=pharmacy,
+            role="pharmacy_admin",
+            is_active=True,
+        )
+        user.role = "pharmacy_admin"
+        user.save(update_fields=["role"])
+        return Response(PharmacySerializer(pharmacy).data, status=status.HTTP_201_CREATED)
 
     # ---- Member management actions ----
 

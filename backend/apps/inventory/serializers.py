@@ -105,13 +105,14 @@ class StockMovementSerializer(serializers.ModelSerializer):
         OUTBOUND_TYPES = {
             MovementType.SOLD, MovementType.DISPENSED,
             MovementType.ADJUSTMENT, MovementType.EXPIRED_REMOVAL,
+            MovementType.TRANSFER_OUT,
         }
         if movement_type in OUTBOUND_TYPES and quantity < 0:
             raise serializers.ValidationError(
                 {"quantity": "Enter a positive quantity. The direction is determined by movement type."}
             )
-        if movement_type == MovementType.RECEIVED and quantity < 0:
-            raise serializers.ValidationError({"quantity": "Received quantity must be positive."})
+        if movement_type in {MovementType.RECEIVED, MovementType.RETURNED, MovementType.TRANSFER_IN} and quantity < 0:
+            raise serializers.ValidationError({"quantity": "Inbound quantity must be positive."})
 
         return attrs
 
